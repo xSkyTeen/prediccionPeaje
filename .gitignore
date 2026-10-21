@@ -1,0 +1,35 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secretos y variables de entorno
+.env
+.env.*
+!.env.example
+
+# PyCharm
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Sistema y logs
+.DS_Store
+Thumbs.db
+*.log
+[1;32mzsh[0m: command [1;35mNOT[0m found: [0;1m'0echo'[0m
+[0;1mSearching for packages that provide '[0;1m0echo[1;32m'...
+[0m[0;1m[1;32m[ 0echo ][0m [1;35mNOT[0m found in the system and no package provides it.
+node_modules/
+frontend/node_modules/
+.agents/
+skills-lock.json
+frontend/dist/
