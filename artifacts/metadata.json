@@ -1,6 +1,6 @@
 {
   "model": "GradientBoosting",
-  "trained_at": "2026-10-21T04:03:31.127436+00:00",
+  "trained_at": "2026-10-21T11:36:23.995637+00:00",
   "features": [
     "CODIGO_PEAJE",
     "DEPARTAMENTO",
