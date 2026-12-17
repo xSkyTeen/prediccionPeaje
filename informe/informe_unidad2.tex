@@ -1,0 +1,374 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm, top=2.4cm, bottom=2.4cm}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{tealDeep}{HTML}{0D847D}
+\definecolor{tealDark}{HTML}{072A28}
+\definecolor{tealMid}{HTML}{14A39B}
+\definecolor{tealSoft}{HTML}{ECF9F8}
+\definecolor{amberInk}{HTML}{B45309}
+\definecolor{slateGray}{HTML}{334155}
+\definecolor{codeBg}{HTML}{F4FAFA}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=tealDeep,
+    urlcolor=tealDeep,
+    pdftitle={Informe Tecnico Unidad 2 - Toll Flow Peru (Aprendizaje No Supervisado y MLOps)},
+    pdfauthor={Equipo de Ingenieria MLOps - Segunda Unidad}
+}
+
+\lstset{
+    backgroundcolor=\color{codeBg},
+    basicstyle=\ttfamily\footnotesize\color{tealDark},
+    frame=single,
+    rulecolor=\color{tealMid},
+    breaklines=true,
+    numbers=left,
+    numberstyle=\tiny\color{slateGray},
+    keywordstyle=\bfseries\color{tealDeep},
+    commentstyle=\itshape\color{slateGray},
+    tabsize=2,
+    showstringspaces=false
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{tealDeep}{\textbf{Toll Flow Peru}} — Proyecto Segunda Unidad (Aprendizaje No Supervisado \& MLOps)}
+\rhead{\small\textcolor{slateGray}{Diciembre 2026}}
+\cfoot{\small\thepage}
+
+\begin{document}
+\shorthandoff{<>"}
+
+% ============================================================================
+% PORTADA Y ENLACES CLAVE DE ENTREGA
+% ============================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{0.8cm}
+    {\Large \textcolor{tealDeep}{\textbf{PROYECTO DE SEGUNDA UNIDAD}}\par}
+    \vspace{0.3cm}
+    {\huge \bfseries \textcolor{tealDark}{Toll Flow Peru: Segmentación Operativa y Detección No Supervisada de Anomalías en Peajes con CI/CD y MLOps}\par}
+    \vspace{0.5cm}
+    {\large \textcolor{slateGray}{Informe Técnico para Equipos de TI, Despliegue en Producción, Mantenimiento Continuo y Operación No Supervisada}\par}
+    \vspace{1.0cm}
+
+    \fcolorbox{tealDeep}{tealSoft}{%
+        \begin{minipage}{0.92\textwidth}
+            \vspace{0.25cm}
+            \textbf{\textcolor{tealDeep}{ENLACES OFICIALES DEL PROYECTO Y VIDEO DE EXPOSICIÓN (3 PTS):}}
+            \begin{itemize}
+                \item \textbf{Aplicación en Producción (Render Docker):} \url{https://prediccionpeaje.onrender.com/}
+                \item \textbf{Repositorio GitHub (Código + Workflows CI/CD y CT):} \url{https://github.com/xSkyTeen/prediccionPeaje}
+                \item \textbf{Etiqueta Histórica Unidad 1 (Modelo Supervisado):} \texttt{v1.0-unidad1-supervisado}
+                \item \textbf{URL del Video Grabado de la Exposición (20--25 min):} \\
+                      \textcolor{amberInk}{\textbf{\texttt{[INSERTAR AQUÍ URL DE YOUTUBE / GOOGLE DRIVE DEL VIDEO GRABADO]}}}
+            \end{itemize}
+            \vspace{0.15cm}
+        \end{minipage}
+    }
+
+    \vspace{1.0cm}
+    \textbf{\textcolor{tealDeep}{ORGANIZACIÓN DEL EQUIPO (4 INTEGRANTES) Y COBERTURA DE RÚBRICA}}
+    \vspace{0.35cm}
+
+    \begin{tabularx}{0.96\textwidth}{@{}c l X@{}}
+        \toprule
+        \textbf{Integrante} & \textbf{Rol Técnico} & \textbf{Secciones Asignadas en Exposición e Informe} \\
+        \midrule
+        \textbf{1} & Arquitectura \& Código & Herramientas, plataformas y aplicaciones (1 pt); organización del código fuente (1 pt); demo inicial de la interfaz web en inglés. \\
+        \textbf{2} & Data \& Unsupervised ML & Dataset MTC 2014--2026, ingeniería de características no supervisadas, optimización PCA + K-Means ($k=4$) e Isolation Forest y evaluación de métricas (3 pts). \\
+        \textbf{3} & Cloud \& Despliegue & Empaquetado Docker multi-etapa, variables de entorno, requisitos de red/RAM, healthchecks \texttt{/health} y despliegue en Render (1 pt informe + 2 pts expo). \\
+        \textbf{4} & DevOps, MLOps \& QA & Pipelines automatizados \texttt{ci\_cd.yml} y \texttt{mlops\_retrain.yml}, monitor PSI, ingesta web en vivo, pruebas funcionales \texttt{pytest} y recuperación ante fallos (2 pts informe + 4 pts expo). \\
+        \bottomrule
+    \end{tabularx}
+
+    \vfill
+    {\large Fecha de Presentación: Segunda Unidad — Diciembre 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+% RESUMEN EJECUTIVO
+% ============================================================================
+\section{Resumen Ejecutivo y Transición al Enfoque No Supervisado}
+
+El sistema \textbf{Toll Flow Peru (Unidad 2)} evoluciona la plataforma web desplegada en producción hacia una solución basada íntegramente en \textbf{Aprendizaje Automático No Supervisado} aplicado sobre series mensuales reales del Ministerio de Transportes y Comunicaciones del Perú (MTC / Provías Nacional, periodo \texttt{2014-01} a \texttt{2026-03}). Sin utilizar etiquetas manuales durante el entrenamiento, la aplicación operativiza dos módulos complementarios:
+
+\begin{enumerate}
+    \item \textbf{Segmentación Operativa de Peajes (\texttt{StandardScaler} $\rightarrow$ \texttt{PCA 2D} $\rightarrow$ \texttt{K-Means}, $k=4$):} Agrupa las 73 unidades de peaje activas del Perú en 4 arquetipos operativos según escala de tráfico, proporción de vehículos pesados (2E--7E), mega-camiones (6E/7E), estacionalidad en temporada alta y volatilidad intercuartílica, explicando el \textbf{65.18\%} de la varianza estructural en 2 dimensiones con un \textbf{Silhouette Score de 0.3836}.
+    \item \textbf{Detección Multivariada Causal de Anomalías (\texttt{StandardScaler} $\rightarrow$ \texttt{IsolationForest}):} Evalúa 9,706 pares peaje-mes mediante desviaciones temporales estrictamente causales (sin fuga futura ni entre garitas), aislando disrupciones reales como la cuarentena COVID-19 de abril 2020 (\textbf{83.3\% de recuperación sin etiquetas}), bloqueos de carreteras y choques de carga pesada, manteniendo una tasa controlada de anomalías del \textbf{1.53\%} en los últimos 12 meses.
+\end{enumerate}
+
+Toda la plataforma opera dentro de un ciclo completo \textbf{DevOps + MLOps}: pruebas unitarias y funcionales automáticas (\texttt{pytest}), integración continua con compilación Docker (\texttt{ci\_cd.yml}), monitoreo continuo de deriva poblacional (PSI) y reentrenamiento automatizado con \emph{Quality Gate} (\texttt{mlops\_retrain.yml}), además de ingesta directa de nuevos lotes CSV y reentrenamiento en vivo desde la propia interfaz web.
+
+% ============================================================================
+% SECCION 1 (INTEGRANTE 1): HERRAMIENTAS Y ORGANIZACION DEL CODIGO
+% ============================================================================
+\section{Herramientas, Plataformas y Organización del Código Fuente (Integrante 1)}
+
+\subsection{Herramientas, Plataformas y Aplicaciones Necesarias (1 punto)}
+
+La Tabla~\ref{tab:stack} detalla el ecosistema tecnológico requerido por el equipo de TI para ejecutar, mantener e integrar la aplicación en producción.
+
+\begin{table}[h!]
+\centering
+\caption{Stack tecnológico de producción, aprendizaje no supervisado y MLOps.}
+\label{tab:stack}
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Capa} & \textbf{Herramienta / Plataforma} & \textbf{Versión} & \textbf{Responsabilidad Técnica en MLOps} \\
+\midrule
+ML No Supervisado & \texttt{scikit-learn}, \texttt{pandas}, \texttt{numpy}, \texttt{joblib} & $\ge 1.5$ / $2.2$ & Preprocesamiento, \texttt{PCA}, \texttt{KMeans}, \texttt{Agglomerative}, \texttt{GMM}, \texttt{IsolationForest} y serialización de artefactos. \\
+API de Inferencia & \texttt{FastAPI}, \texttt{Uvicorn}, \texttt{Pydantic v2} & $\ge 0.115$ & Endpoints REST (\texttt{/health}, \texttt{/analyze}, \texttt{/clusters}, \texttt{/data/*}), validación estricta y \emph{hot-reload} en memoria. \\
+Interfaz Web (EN/ES) & \texttt{React 19}, \texttt{Vite 7}, \texttt{Recharts 3}, \texttt{Framer Motion} & $19.x$ / $7.x$ & SPA en inglés (por defecto) y español con diseño Apple HIG Turquesa Pastel, proyección PCA y gestión de datos web. \\
+UI Secundaria & \texttt{Streamlit} & $\ge 1.38$ & Interfaz analítica auxiliar en inglés (\texttt{app/streamlit\_app.py}). \\
+Aseguramiento QA & \texttt{pytest}, \texttt{httpx}, \texttt{TestClient} & $\ge 8.3$ & Suite de validación de esquema, anti-fuga temporal, contratos HTTP e ingesta/reentrenamiento MLOps. \\
+Contenerización & \texttt{Docker} (\texttt{node:22-alpine} + \texttt{python:3.12-slim}) & $24+$ & Imagen única multi-etapa inmutable con compilación React y \texttt{HEALTHCHECK} nativo. \\
+CI/CD y CT & \texttt{GitHub Actions} & \texttt{v4}/\texttt{v5} & Pipelines automáticos de test + smoke Docker (\texttt{ci\_cd.yml}) y deriva PSI + reentrenamiento (\texttt{mlops\_retrain.yml}). \\
+Hosting Cloud & \texttt{Render.com} (\texttt{render.yaml}) & Docker PaaS & Despliegue automático tras \texttt{git push}, HTTPS administrado y sondeo continuo de \texttt{/health}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Organización del Código Fuente (1 punto)}
+
+La arquitectura del repositorio separa estrictamente la lógica del dominio no supervisado, la capa de servicio HTTP, la ingesta web, los scripts CLI de automatización, los artefactos versionados y las pruebas automatizadas:
+
+\begin{lstlisting}[caption={Estructura modular del repositorio \texttt{PREDICCIONpEAJES}.}]
+PREDICCIONpEAJES/
+|-- api/
+|   |-- __init__.py
+|   |-- unsupervised.py      # Motor UnsupervisedTollEngine (PCA+KMeans & IsoForest) + PSI
+|   |-- predictor.py         # Puente de compatibilidad hacia UnsupervisedTollEngine
+|   |-- data_manager.py      # Ingesta web CSV/JSON, validacion y reentrenamiento en vivo
+|   |-- schemas.py           # Contratos Pydantic v2 (/analyze, /data/upload-csv, etc.)
+|   `-- main.py              # Servicio FastAPI (/health, /tolls, /clusters, /analyze, SPA)
+|-- app/
+|   `-- streamlit_app.py     # Aplicacion complementaria en ingles (Streamlit)
+|-- artifacts/               # Registro de Modelos en Git (despliegue atomico)
+|   |-- model.joblib         # Bundle: cluster_pipeline + anomaly_pipeline + catalog
+|   |-- metadata.json        # Metricas no supervisadas, benchmarks, hiperparametros y fecha
+|   `-- history.csv          # Serie consolidada limpia (11,495 filas, 2014-01 a 2026-03)
+|-- data/raw/
+|   `-- peajes_2014_2026.csv # Dataset crudo MTC separado por ';' (11,532 registros)
+|-- frontend/src/
+|   |-- components/
+|   |   |-- SpringControl.jsx      # Controles fisicos con resortes (Apple HIG Motion)
+|   |   |-- TrafficAnimations.jsx  # Garita animada por proporcion pesada y alertas
+|   |   |-- ModelInfoTab.jsx       # Metricas Silhouette, DB, PCA y benchmarks
+|   |   |-- MonitoringTab.jsx      # Monitor PSI, simulador de drift y tasa de anomalias
+|   |   `-- DataMaintenanceTab.jsx # Subida CSV, inyeccion de bloqueos y reentrenamiento
+|   |-- App.jsx              # Explorador principal (PCA 2D + linea temporal anomala)
+|   |-- i18n.js              # Diccionario bilingue instantaneo EN (default) / ES
+|   `-- styles.css           # Sistema de tokens Apple HIG Turquesa Pastel (#DFF4F2)
+|-- notebooks/
+|   `-- Toll_Flow_Peru_Unsupervised_Colab.ipynb # Notebook experimental reproducible
+|-- scripts/
+|   |-- train_and_evaluate.py # Optimizacion no supervisada y Quality Gate (CI/CD y Web)
+|   |-- check_drift.py        # Monitor CLI de deriva PSI y estabilidad (codigo 2 en alerta)
+|   `-- ingest_new_month.py   # Utilidad CLI para simular lotes mensuales o resetear cortes
+|-- tests/
+|   |-- test_data.py          # Esquema, nulos, rangos, unicidad y 73 peajes activos
+|   |-- test_features.py      # Matematicas causales y pruebas anti-fuga temporal/cruzada
+|   |-- test_api.py           # Contratos HTTP 200/422 en todos los endpoints REST
+|   `-- test_mlops_pipeline.py# Pruebas funcionales fin-a-fin de ingesta y reentrenamiento
+|-- .github/workflows/
+|   |-- ci_cd.yml             # CI/CD: pytest -> Docker build/smoke -> webhook Render
+|   `-- mlops_retrain.yml     # CT mensual / on-data-push: PSI -> retrain -> pytest -> push
+|-- Dockerfile                # Imagen multi-etapa (Node 22 Alpine + Python 3.12 Slim)
+|-- render.yaml               # Configuracion declarativa PaaS Render
+`-- requirements.txt          # Dependencias minimas de produccion y test
+\end{lstlisting}
+
+% ============================================================================
+% SECCION 2 (INTEGRANTE 2): DATASET, CARACTERISTICAS, HIPERPARAMETROS Y METRICAS
+% ============================================================================
+\section{Dataset, Entrenamiento No Supervisado, Hiperparámetros y Métricas (Integrante 2)}
+
+\subsection{Dataset y Consolidación sin Pérdida de Composición Vehicular}
+
+Se emplea el registro oficial del MTC / Provías Nacional (\texttt{data/raw/peajes\_2014\_2026.csv}), compuesto por 11,532 filas originales (\texttt{latin-1}, delimitador \texttt{;}). La función \texttt{consolidate\_raw\_dataframe} depura formatos numéricos con espacios de millar (\texttt{"115 782"} $\rightarrow$ \texttt{115782}), extrae el desglose entre vehículos ligeros (\texttt{VEH\_LIGEROS\_TOTAL}), pesados totales (\texttt{VEH\_PESADOS\_TOTAL}) y mega-camiones de 6 y 7 ejes (\texttt{VEH\_EXTRA\_PESADOS = VEH\_PESADOS\_6E + VEH\_PESADOS\_7E}), y consolida duplicados por clave \texttt{(CODIGO\_PEAJE, ANIO, MES)}, obteniendo exactamente \textbf{11,495 registros limpios} de \texttt{2014-01} a \texttt{2026-03} con \textbf{73 unidades de peaje activas} en el periodo más reciente.
+
+\subsection{Ingeniería de Características No Supervisadas (Sin Etiquetas)}
+
+A diferencia de los modelos de regresión supervisada, las variables describen la \textbf{geometría operativa} de cada garita y la \textbf{dinámica causal temporal} de cada mes:
+
+\subsubsection{Espacio 1: Perfil Operativo de Estaciones (5 variables para Clustering)}
+Calculadas sobre la ventana reciente de 36 meses por estación activa ($n=73$):
+\begin{itemize}
+    \item \texttt{LOG\_FLOW} $= \log_{10}(\max(\text{Mediana}(\text{VEH\_TOTAL}), 10))$: armoniza diferencias de magnitud entre peajes rurales y troncales costeros.
+    \item \texttt{HEAVY\_RATIO} $= \text{Mediana}(\text{VEH\_PESADOS\_TOTAL} / \text{VEH\_TOTAL})$: intensidad comercial de carga pesada.
+    \item \texttt{EXTRA\_HEAVY\_RATIO} $= \text{Mediana}(\text{VEH\_EXTRA\_PESADOS} / \text{VEH\_TOTAL})$: peso específico de tráileres 6E y 7E.
+    \item \texttt{SEASONALITY\_IDX} $= \text{clip}(\text{Mediana}_{\text{Alta}} / \text{Mediana}_{\text{Regular}}, 0.75, 1.65)$: ratio entre meses de temporada alta (enero, febrero, julio, diciembre) y regulares.
+    \item \texttt{VOLATILITY\_IQR} $= \text{clip}((Q_{75} - Q_{25}) / \text{Mediana}, 0.0, 0.70)$: dispersión intercuartílica robusta de la demanda.
+\end{itemize}
+
+\subsubsection{Espacio 2: Vector de Desviación Temporal Causal (4 variables para Anomalías)}
+Calculadas sobre 9,706 pares peaje-mes con al menos 12 meses previos de historia (\texttt{LAG\_1}, \texttt{LAG\_12} y \texttt{ROLL\_MED\_12} estrictamente sobre $[t-12, t-1]$, garantizando \textbf{cero fuga futura y cero contaminación entre garitas}):
+\[
+\texttt{MOM\_PCT}_t = \frac{y_t - y_{t-1}}{y_{t-1}}, \quad
+\texttt{YOY\_PCT}_t = \frac{y_t - y_{t-12}}{y_{t-12}}, \quad
+\texttt{DEV\_FROM\_TREND}_t = \frac{y_t - \tilde{y}_{t-12:t-1}}{\tilde{y}_{t-12:t-1}}, \quad
+\texttt{HEAVY\_SHIFT}_t = h_t - \tilde{h}_{t-12:t-1}
+\]
+
+\subsection{Optimización de Hiperparámetros y Evaluación de Métricas}
+
+El pipeline \texttt{scripts/train\_and\_evaluate.py} estandariza las 5 variables estructurales, proyecta mediante \textbf{PCA(2D)} reteniendo \textbf{65.18\%} de varianza (\texttt{PC1 = 42.46\%}, \texttt{PC2 = 22.71\%}) y evalúa sistemáticamente algoritmos de agrupamiento y detección de anomalías (Tablas~\ref{tab:cluster_bench} y~\ref{tab:anom_bench}).
+
+\begin{table}[h!]
+\centering
+\caption{Benchmark de algoritmos e hiperparámetros para Clustering Operativo (PCA 2D).}
+\label{tab:cluster_bench}
+\small
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+\textbf{Modelo / Hiperparámetros} & \textbf{$k$} & \textbf{Min. Tamaño} & \textbf{Silhouette $\uparrow$} & \textbf{Davies-Bouldin $\downarrow$} & \textbf{Calinski-Harabasz $\uparrow$} \\
+\midrule
+\textbf{KMeans ($k=4$, \texttt{n\_init=30}) [ACTIVO]} & 4 & 6 & \textbf{0.3836} & \textbf{0.7906} & \textbf{63.2} \\
+KMeans ($k=3$, \texttt{n\_init=30}) & 3 & 6 & 0.4283 & 0.7363 & 60.8 \\
+KMeans ($k=5$, \texttt{n\_init=30}) & 5 & 6 & 0.3518 & 0.8607 & 61.8 \\
+KMeans ($k=6$, \texttt{n\_init=30}) & 6 & 1 & 0.3629 & 0.7310 & 64.6 \\
+Agglomerative Ward ($k=4$) & 4 & 5 & 0.4250 & 0.7175 & 61.8 \\
+GaussianMixture ($k=4$, \texttt{full}) & 4 & 7 & 0.2971 & 0.7899 & 41.7 \\
+DBSCAN (\texttt{eps=0.65, min\_samples=3}) & -- & 4 & 0.2767 & 0.7764 & 8.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent \textbf{Justificación de Selección:} \texttt{KMeans ($k=4$)} es seleccionado frente a $k=6$ (que aísla clústeres de tamaño 1) y frente a \texttt{Agglomerative}/\texttt{DBSCAN} porque maximiza el índice de Calinski-Harabasz (63.2) con granularidad balanceada ($\ge 6$ peajes por segmento), Silhouette $> 0.34$ y método nativo \texttt{.predict()} para nuevas garitas en producción. Los 4 segmentos descubiertos son: \textbf{C0 Heavy Freight Trunk Hubs} (11 peajes, e.g. El Paraíso, Uchumayo, Vesique, Fortaleza), \textbf{C1 Coastal Seasonal \& Port Corridors} (6 peajes, e.g. Chilca, Camaná, Cruce Bayóvar, Matarani), \textbf{C2 Inter-Regional Mixed Corridors} (32 peajes, e.g. Jahuay Chincha, Chicama, Ica, Virú) y \textbf{C3 Regional Light-Traffic Feeders} (24 peajes, e.g. Variante de Pasamayo, Menocucho, Mocce, Chulucanas).
+
+\begin{table}[h!]
+\centering
+\caption{Benchmark de algoritmos e hiperparámetros para Detección de Anomalías (9,706 obs.).}
+\label{tab:anom_bench}
+\small
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+\textbf{Modelo / Hiperparámetros} & \textbf{Tasa Total} & \textbf{Tasa 12M Reciente} & \textbf{Ratio Separación $\uparrow$} & \textbf{Recall Abr-2020 (COVID) $\uparrow$} \\
+\midrule
+\textbf{IsolationForest (\texttt{n=200, c=0.04}) [ACTIVO]} & 4.01\% & \textbf{1.53\%} & \textbf{2.93x} & \textbf{83.3\%} \\
+IsolationForest (\texttt{n=150, c=0.03}) & 3.01\% & 1.29\% & 2.94x & 66.7\% \\
+IsolationForest (\texttt{n=250, c=0.05}) & 5.01\% & 1.88\% & 2.93x & 88.9\% \\
+LocalOutlierFactor (\texttt{k=25, c=0.04}) & 3.36\% & 2.35\% & 2.97x & 3.7\% \\
+EllipticEnvelope (\texttt{c=0.04}) & 4.01\% & 1.29\% & 3.06x & 3.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent \textbf{Evidencia Empírica Clave:} Mientras \texttt{LocalOutlierFactor} y \texttt{EllipticEnvelope} solo recuperan el 3.7\% de las caídas reales de cuarentena en abril de 2020 al quedar distorsionados por densidad global/elíptica, \texttt{IsolationForest (n\_estimators=200, contamination=0.04)} recupera \textbf{83.3\%} de la disrupción nacional sin etiquetas y mantiene apenas \textbf{1.53\%} de alertas en el último año normal (\texttt{2025-04} a \texttt{2026-03}). Los puntajes brutos $s(x, n) = 2^{-E(h(x))/c(n)}$ se normalizan monotónicamente a una escala intuitiva \texttt{0--100} con umbral exacto de anomalía en \texttt{65.0}.
+
+% ============================================================================
+% SECCION 3 (INTEGRANTE 3): CONSIDERACIONES DE DESPLIEGUE INICIAL
+% ============================================================================
+\section{Consideraciones de Despliegue Inicial y Puesta en Producción (Integrante 3)}
+
+El despliegue en producción unifica frontend y backend dentro de un único contenedor inmutable mediante \textbf{Docker multi-etapa}:
+
+\begin{enumerate}
+    \item \textbf{Etapa 1 (\texttt{node:22-alpine}):} Instala dependencias de \texttt{frontend/package.json} y ejecuta \texttt{npm run build} para compilar la SPA de React 19 + Vite en activos estáticos optimizados (\texttt{/dist}).
+    \item \textbf{Etapa 2 (\texttt{python:3.12-slim}):} Instala los requerimientos mínimos (\texttt{requirements.txt}), copia \texttt{api/}, \texttt{artifacts/}, \texttt{data/} y \texttt{scripts/}, copia los activos estáticos hacia \texttt{./frontend/dist} y valida en tiempo de compilación que \texttt{artifacts/model.joblib} contiene \texttt{cluster\_pipeline} y \texttt{anomaly\_pipeline} (reentrenando automáticamente si existiese incompatibilidad binaria entre versiones de \texttt{scikit-learn}).
+\end{enumerate}
+
+\subsection{Requisitos Operativos, Variables de Entorno y Healthcheck}
+\begin{itemize}
+    \item \textbf{Variables de Entorno:} \texttt{PORT} (por defecto \texttt{8000}, inyectado dinámicamente por Render), \texttt{MODEL\_DIR=/app/artifacts} y \texttt{LOG\_LEVEL=INFO}.
+    \item \textbf{Huella de Recursos:} $\approx 215\text{ MB}$ RAM en ejecución (artefactos ligeros + panel de 11,495 filas precargado en \texttt{STATE["engine"]}) y latencia $p_{50} < 4\text{ ms}$ en \texttt{POST /analyze}.
+    \item \textbf{Sondeo de Salud (\texttt{GET /health}):} Retorna HTTP \texttt{200 OK} con \texttt{"status":"ok"}, \texttt{"model\_loaded":true} y el hash corto del bundle activo (e.g. \texttt{UnsupervisedBundle-debf6b33}). En Render (\texttt{render.yaml}), las actualizaciones solo reemplazan la instancia activa cuando \texttt{/health} responde favorablemente (\emph{zero-downtime deploy}).
+\end{itemize}
+
+% ============================================================================
+% SECCION 4 (INTEGRANTE 4): FLUJOS CI/CD, MLOPS Y PRUEBAS DE FUNCIONAMIENTO
+% ============================================================================
+\section{Flujos Automatizados de Mantenimiento, Integración Continua y Pruebas (Integrante 4)}
+
+\subsection{Pipeline CI/CD de Integración y Despliegue Continuo (\texttt{.github/workflows/ci\_cd.yml})}
+
+Disparado en cada \texttt{push} o \texttt{pull\_request} sobre \texttt{main}:
+\begin{enumerate}
+    \item \textbf{Job 1 (\texttt{test-and-validate}):} Configura Python 3.12, verifica la integridad del bundle \texttt{artifacts/model.joblib} y ejecuta toda la suite \texttt{pytest -v}.
+    \item \textbf{Job 2 (\texttt{docker-smoke-test}):} Construye la imagen real de producción (\texttt{docker build -t toll-flow-peru:latest .}), levanta el contenedor en segundo plano y verifica contra HTTP vivo los endpoints \texttt{GET /health}, \texttt{GET /clusters} y \texttt{POST /analyze}.
+    \item \textbf{Job 3 (\texttt{deploy-production}):} Si los dos pasos previos aprueban en rama principal, invoca el \emph{Deploy Hook} de Render (\texttt{RENDER\_DEPLOY\_HOOK\_URL}) o delega al auto-deploy nativo.
+\end{enumerate}
+
+\subsection{Pipeline MLOps de Monitoreo y Reentrenamiento Continuo (\texttt{mlops\_retrain.yml})}
+
+Ejecutado por programación mensual (\texttt{cron: "0 6 1 * *"}), por cambios en \texttt{data/raw/**} o manualmente vía \texttt{workflow\_dispatch} (con parámetro \texttt{simulate\_shift}):
+\begin{enumerate}
+    \item \textbf{Cálculo de Deriva Poblacional (PSI) y Tasa de Anomalías (\texttt{scripts/check\_drift.py}):} Compara la ventana reciente de 12 meses contra la referencia post-COVID de 24 meses en 6 variables (\texttt{VEH\_TOTAL}, \texttt{HEAVY\_SHARE}, \texttt{MOM\_PCT}, \texttt{YOY\_PCT}, \texttt{DEV\_FROM\_TREND}, \texttt{ANOMALY\_SCORE}). Si algún PSI supera \texttt{0.25} o la tasa de anomalías supera \texttt{10\%}, fija \texttt{retrain\_needed=true}.
+    \item \textbf{Reentrenamiento y Quality Gate No Supervisado (\texttt{scripts/train\_and\_evaluate.py}):} Solo promueve el nuevo modelo si cumple simultáneamente: $\text{Silhouette} \ge 0.30$, $\text{Davies-Bouldin} \le 1.25$, $\text{SeparationRatio} \ge 1.15$ y $1.0\% \le \text{Tasa Anomalías} \le 10.0\%$. En caso contrario, aborta con código \texttt{2} protegiendo producción.
+    \item \textbf{Validación y Promoción GitOps:} Ejecuta \texttt{pytest -v} sobre el bundle recién promovido y realiza \texttt{commit + push} automático de \texttt{artifacts/}, disparando un nuevo despliegue en Render.
+\end{enumerate}
+
+\subsection{Ingesta Directa desde la Web y Recuperación ante Fallos}
+
+La pestaña \textbf{Data \& Retrain} permite al equipo de TI cargar nuevos lotes CSV mensuales o simular choques de bloqueo directamente desde el navegador:
+\begin{itemize}
+    \item \textbf{Validación Estricta (\texttt{api/data\_manager.py}):} Antes de fusionar datos, exige el esquema completo, cero nulos, rangos válidos (\texttt{ANIO} 2014--2035, \texttt{MES} 1--12, \texttt{VEH\_TOTAL} $\ge 0$) y consolida duplicados. Ante errores, retorna HTTP \texttt{422} detallado sin tocar \texttt{history.csv}.
+    \item \textbf{Ventana Móvil de Evaluación (12 Meses Fijos):} Cada nueva ingesta desplaza automáticamente \texttt{corte = max(FECHA) - 11 meses} y ejecuta el Quality Gate seguido de \emph{hot-reload} en memoria sin reiniciar el servidor.
+    \item \textbf{Recuperación y Rollback:} El endpoint \texttt{POST /data/reset} (botón \emph{Reset Dataset to Baseline}) y la etiqueta Git \texttt{v1.0-unidad1-supervisado} permiten revertir instantáneamente cualquier lote anómalo o degradación y restaurar el estado verificado de producción.
+\end{itemize}
+
+\subsection{Pruebas Automatizadas de Funcionamiento (2 puntos)}
+
+La Tabla~\ref{tab:tests} resume los módulos de \texttt{pytest} verificados antes del empaquetado final.
+
+\begin{table}[h!]
+\centering
+\caption{Cobertura de pruebas automatizadas (\texttt{pytest -v}).}
+\label{tab:tests}
+\small
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Archivo de Test} & \textbf{Alcance} & \textbf{Aserciones Clave Verificadas} \\
+\midrule
+\texttt{tests/test\_data.py} & Calidad de datos & Presencia de 11 columnas consolidadas, $\ge 10,000$ filas, 0 nulos, rangos de años/meses/flujos no negativos, unicidad \texttt{(CODIGO\_PEAJE, ANIO, MES)} y exactamente 73 peajes activos. \\
+\texttt{tests/test\_features.py} & Anti-fuga ML & Cotas de 5 variables de perfil; cálculo causal exacto de \texttt{MOM\_PCT}, \texttt{YOY\_PCT}, \texttt{DEV\_FROM\_TREND} y \texttt{HEAVY\_SHIFT}; inmutabilidad ante corrupción de periodos futuros e independencia estricta entre garitas. \\
+\texttt{tests/test\_api.py} & Contratos HTTP & HTTP 200 en \texttt{/health}, \texttt{/tolls}, \texttt{/clusters}, \texttt{/model-info}, \texttt{/monitoring}; detección automática de abril 2020 (COVID) y shock sintético ($\ge 65/100$); HTTP 422 ante CSVs negativos o incompletos. \\
+\texttt{tests/test\_mlops\_pipeline.py} & MLOps End-to-End & Ingesta de lote siguiente mes + reentrenamiento + Quality Gate en directorio aislado; detección de 3 peajes con bloqueo inyectado (-78\%); código de salida \texttt{2} en \texttt{check\_drift.py --simulate-shift 35 --fail-on-drift}; y reset al corte base. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+% SECCION 5: GUION DE EXPOSICION (20-25 MIN) Y VIDEO GRABADO (3 PTS)
+% ============================================================================
+\section{Guion Técnico de Exposición (20--25 Minutos) y Video Grabado (3 puntos)}
+
+La exposición técnica del producto se estructura en cuatro bloques equitativos para asegurar la cobertura integral de los 12 puntos de evaluación en un rango total de 22 minutos:
+
+\begin{table}[h!]
+\centering
+\caption{Distribución cronometrada de la exposición técnica para 4 estudiantes.}
+\label{tab:expo}
+\small
+\begin{tabularx}{\textwidth}{@{}c c l X@{}}
+\toprule
+\textbf{Tiempo} & \textbf{Integrante} & \textbf{Tema} & \textbf{Demostración en Vivo Sugerida} \\
+\midrule
+00:00--05:30 & \textbf{1} & \textbf{App en Inglés (3 pts)} & Navegar en \url{https://prediccionpeaje.onrender.com/} en idioma inglés (default): seleccionar peaje, ver clúster en el mapa PCA 2D, inspeccionar abril 2020 (COVID detectado sin etiquetas) y usar el simulador What-If (\emph{-75\% Blockade}). \\
+05:30--11:30 & \textbf{2} & \textbf{Dataset \& Modelo (3 pts)} & Explicar las 5 variables de perfil + 4 desviaciones causales en la pestaña \emph{Model Info}: varianza PCA (65.18\%), Silhouette (0.3836) de K-Means $k=4$ vs. GMM/DBSCAN, y Recall del 83.3\% de Isolation Forest frente a LOF (3.7\%). \\
+11:30--17:00 & \textbf{3} & \textbf{Despliegue Cloud (2 pts)} & Mostrar \texttt{Dockerfile} multi-etapa, \texttt{render.yaml}, consumo de memoria, Swagger UI en \texttt{/docs} y verificación en vivo de \texttt{GET /health}. \\
+17:00--23:00 & \textbf{4} & \textbf{CI/CD, MLOps y Pruebas (4 pts)} & Mostrar \texttt{ci\_cd.yml} y \texttt{mlops\_retrain.yml} en GitHub Actions; usar la pestaña \emph{Monitoring} (simulador PSI) y \emph{Data \& Retrain} para añadir un mes con 3 bloqueos inyectados, reentrenar en vivo y mostrar \texttt{pytest -v} pasando al 100\%. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}
