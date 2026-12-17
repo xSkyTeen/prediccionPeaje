@@ -29,7 +29,7 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
   const [simShiftPct, setSimShiftPct] = useState(0)
 
   if (!monitoring) {
-    return <div className="card">Loading MLOps monitoring telemetry…</div>
+    return <div className="card">Loading unsupervised MLOps telemetry…</div>
   }
 
   const mt = t.monTab
@@ -40,13 +40,17 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
     const psi = Number((d.psi + addedPsi).toFixed(4))
     const status =
       psi < drift_thresholds.stable ? 'stable' : psi < drift_thresholds.moderate ? 'moderate' : 'drift'
-    const curMean = Math.round(d.cur_mean * (1 + simShiftPct / 100))
-    const shiftPct = Number((((curMean - d.ref_mean) / d.ref_mean) * 100).toFixed(1))
+    const curMean = Number((d.cur_mean * (1 + simShiftPct / 100)).toFixed(d.unit === 'veh' ? 0 : 2))
+    const shiftPct =
+      Math.abs(d.ref_mean) > 1e-6
+        ? Number((((curMean - d.ref_mean) / Math.abs(d.ref_mean)) * 100).toFixed(1))
+        : 0
     return { ...d, psi, status, cur_mean: curMean, shift_pct: shiftPct }
   })
 
   const hasCriticalDrift = simulatedDrift.some((d) => d.status === 'drift')
   const hasModerateDrift = simulatedDrift.some((d) => d.status === 'moderate')
+  const recentAudit = service.recent_analyses || []
 
   return (
     <motion.div
@@ -57,7 +61,15 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
     >
       {/* Top Health & Drift Decision Banner */}
       <div className={`card ${hasCriticalDrift ? 'card-glow-amber' : 'card-glow-cyan'}`}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 14,
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div
               className="brand-icon"
@@ -72,12 +84,11 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <span className={`status-pill ${hasCriticalDrift ? 'warn' : ''}`}>
-                  <span className="pulse-dot" style={{ background: hasCriticalDrift ? '#d97706' : '#0d9488' }} />
-                  {hasCriticalDrift
-                    ? mt.driftAlert
-                    : hasModerateDrift
-                    ? mt.modWatch
-                    : mt.healthyBadge}
+                  <span
+                    className="pulse-dot"
+                    style={{ background: hasCriticalDrift ? '#d97706' : '#0d9488' }}
+                  />
+                  {hasCriticalDrift ? mt.driftAlert : hasModerateDrift ? mt.modWatch : mt.healthyBadge}
                 </span>
                 <span className="mono" style={{ fontSize: '0.78rem', color: '#386b68' }}>
                   GET /health: <strong style={{ color: '#0d847d' }}>{health?.status?.toUpperCase() || 'OK'}</strong>
@@ -86,9 +97,7 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
               <h2 style={{ fontSize: '1.22rem', fontWeight: 800, color: '#072a28', marginTop: 6 }}>
                 {mt.title}
               </h2>
-              <p style={{ fontSize: '0.82rem', color: '#386b68', marginTop: 2 }}>
-                {mt.sub}
-              </p>
+              <p style={{ fontSize: '0.82rem', color: '#386b68', marginTop: 2 }}>{mt.sub}</p>
             </div>
           </div>
 
@@ -113,14 +122,9 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
           </div>
           <div
             className="kpi-value"
-            style={{
-              color: hasCriticalDrift ? '#be123c' : hasModerateDrift ? '#b45309' : '#0d847d',
-            }}
+            style={{ color: hasCriticalDrift ? '#be123c' : hasModerateDrift ? '#b45309' : '#0d847d' }}
           >
-            <AnimatedNumber
-              value={Math.max(...simulatedDrift.map((d) => d.psi))}
-              decimals={4}
-            />
+            <AnimatedNumber value={Math.max(...simulatedDrift.map((d) => d.psi))} decimals={4} />
           </div>
           <div className="kpi-foot">
             <span>{mt.psiThresholds}</span>
@@ -129,15 +133,15 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>{mt.recMape}</span>
+            <span>{mt.recAnomRate}</span>
             <CheckCircle2 size={15} color="#0d847d" />
           </div>
           <div className="kpi-value" style={{ color: '#084c48' }}>
-            <AnimatedNumber value={performance.recent_mape} decimals={2} suffix="%" />
+            <AnimatedNumber value={performance.recent_anomaly_rate_pct} decimals={2} suffix="%" />
           </div>
           <div className="kpi-foot">
             <span className="badge-up">{performance.status.toUpperCase()}</span>
-            <span>Ref: {performance.reference_mape}%</span>
+            <span>Ref: {performance.reference_anomaly_rate_pct}%</span>
           </div>
         </div>
 
@@ -150,20 +154,25 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
             <AnimatedNumber value={service.latency_p50_ms || 1.2} decimals={1} suffix=" ms" />
           </div>
           <div className="kpi-foot">
-            <span>p95: {service.latency_p95_ms || 3.4} ms · Errors: {service.server_errors || 0}</span>
+            <span>
+              p95: {service.latency_p95_ms || 3.4} ms · Errors: {service.server_errors || 0}
+            </span>
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>{mt.predsServed}</span>
+            <span>{mt.analysesServed}</span>
             <Clock size={15} color="#b45309" />
           </div>
           <div className="kpi-value" style={{ color: '#b45309' }}>
-            <AnimatedNumber value={service.predictions || 0} />
+            <AnimatedNumber value={service.analyses || 0} />
           </div>
           <div className="kpi-foot">
-            <span>{mt.uptime}: {Math.round(service.uptime_seconds || 0)}s · {mt.lastData}: {data_freshness.last_period}</span>
+            <span>
+              {mt.uptime}: {Math.round(service.uptime_seconds || 0)}s · {mt.lastData}:{' '}
+              {data_freshness.last_period}
+            </span>
           </div>
         </div>
       </div>
@@ -176,9 +185,7 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
               <Sliders size={18} color="#0d847d" />
               <span>{mt.psiTableTitle}</span>
             </div>
-            <div className="card-subtitle">
-              {mt.psiFormula}
-            </div>
+            <div className="card-subtitle">{mt.psiFormula}</div>
           </div>
 
           <div
@@ -244,15 +251,23 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
                     : 'linear-gradient(90deg, #be123c, #f43f5e)'
                 return (
                   <tr key={d.feature}>
-                    <td className="mono" style={{ fontWeight: 700, color: '#0d847d' }}>{d.feature}</td>
-                    <td className="mono">{d.ref_mean.toLocaleString()} veh</td>
-                    <td className="mono">{d.cur_mean.toLocaleString()} veh</td>
+                    <td className="mono" style={{ fontWeight: 700, color: '#0d847d' }}>
+                      {d.feature}
+                    </td>
+                    <td className="mono">
+                      {d.ref_mean.toLocaleString()} {d.unit}
+                    </td>
+                    <td className="mono">
+                      {d.cur_mean.toLocaleString()} {d.unit}
+                    </td>
                     <td>
                       <span className={d.shift_pct >= 0 ? 'badge-up' : 'badge-down'}>
                         {d.shift_pct >= 0 ? `+${d.shift_pct}%` : `${d.shift_pct}%`}
                       </span>
                     </td>
-                    <td className="mono" style={{ fontWeight: 700 }}>{d.psi.toFixed(4)}</td>
+                    <td className="mono" style={{ fontWeight: 700 }}>
+                      {d.psi.toFixed(4)}
+                    </td>
                     <td>
                       <div className="psi-track">
                         <motion.div
@@ -290,7 +305,7 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
         </div>
       </div>
 
-      {/* Rolling 12-Month Performance + Recent Prediction Log */}
+      {/* Rolling 12-Month Anomaly Rate + Recent Evaluation Audit Log */}
       <div className="grid-2">
         <div className="card">
           <div className="card-header">
@@ -302,51 +317,37 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
               <div className="card-subtitle">{mt.rollingSub}</div>
             </div>
           </div>
-          <div style={{ height: 265 }}>
+          <div style={{ height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={performance.monthly} margin={{ top: 10, right: 16, left: 6, bottom: 10 }}>
+              <ComposedChart data={performance.monthly || []} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(13,132,125,0.14)" />
-                <XAxis dataKey="period" tick={{ fill: '#386b68', fontSize: 11 }} />
-                <YAxis
-                  yAxisId="left"
-                  tick={{ fill: '#386b68', fontSize: 11 }}
-                  tickFormatter={(v) => `${(v / 1000000).toFixed(1)}M`}
-                />
-                <YAxis
-                  yAxisId="right"
-                  orientation="right"
-                  domain={[0, 16]}
-                  tick={{ fill: '#b45309', fontSize: 11 }}
-                  tickFormatter={(v) => `${v}%`}
-                />
+                <XAxis dataKey="period" tick={{ fill: '#386b68', fontSize: 10 }} />
+                <YAxis yAxisId="left" tick={{ fill: '#386b68', fontSize: 10 }} unit="%" />
+                <YAxis yAxisId="right" orientation="right" tick={{ fill: '#0d847d', fontSize: 10 }} domain={[0, 100]} />
                 <Tooltip
-                  contentStyle={{ background: '#faffff', border: '1px solid #5cd6ce', borderRadius: 10, color: '#072a28' }}
+                  contentStyle={{
+                    background: '#faffff',
+                    border: '1px solid #5cd6ce',
+                    borderRadius: 10,
+                    color: '#072a28',
+                  }}
                 />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar
                   yAxisId="left"
-                  dataKey="actual_total"
-                  name={mt.actNatFlow}
-                  fill="#99e6df"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Line
-                  yAxisId="left"
-                  type="monotone"
-                  dataKey="predicted_total"
-                  name={mt.predNatFlow}
-                  stroke="#0d847d"
-                  strokeWidth={2.5}
-                  dot={{ r: 3, fill: '#0d847d' }}
+                  dataKey="anomaly_rate_pct"
+                  name={mt.anomRateName}
+                  fill="#0d847d"
+                  radius={[5, 5, 0, 0]}
                 />
                 <Line
                   yAxisId="right"
                   type="monotone"
-                  dataKey="mape"
-                  name={mt.monthlyMape}
+                  dataKey="mean_anomaly_score"
+                  name={mt.meanScoreName}
                   stroke="#d97706"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
+                  strokeWidth={2.4}
+                  dot={{ r: 3 }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -363,48 +364,48 @@ export default function MonitoringTab({ monitoring, health, onRefresh, isRefresh
               <div className="card-subtitle">{mt.auditSub}</div>
             </div>
           </div>
-          <div style={{ maxHeight: 265, overflowY: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{mt.colTime}</th>
-                  <th>{mt.colToll}</th>
-                  <th>{t.colPeriod}</th>
-                  <th>{t.colPredictedFlow}</th>
-                  <th>{mt.colMode}</th>
-                  <th>{mt.colLatency}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(service.recent_predictions || []).length === 0 ? (
+
+          {recentAudit.length > 0 ? (
+            <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', color: '#386b68', padding: 24 }}>
-                      {mt.emptyAudit}
-                    </td>
+                    <th>{mt.colTime}</th>
+                    <th>{mt.colToll}</th>
+                    <th>{mt.colCluster}</th>
+                    <th>{mt.colVerdict}</th>
+                    <th>{mt.colLatency}</th>
                   </tr>
-                ) : (
-                  service.recent_predictions.map((item, idx) => (
+                </thead>
+                <tbody>
+                  {recentAudit.map((row, idx) => (
                     <tr key={idx}>
-                      <td className="mono" style={{ fontSize: '0.75rem', color: '#386b68' }}>
-                        {new Date(item.at).toLocaleTimeString()}
+                      <td className="mono" style={{ fontSize: '0.73rem' }}>
+                        {row.at?.slice(11, 19)}
                       </td>
-                      <td style={{ fontWeight: 700 }}>{item.toll}</td>
-                      <td className="mono">{item.period}</td>
-                      <td className="mono" style={{ color: '#0d847d', fontWeight: 800 }}>
-                        {item.predicted_flow.toLocaleString()}
-                      </td>
-                      <td>
-                        <span className="chip" style={{ fontSize: '0.68rem', padding: '2px 8px', minHeight: 24 }}>
-                          {item.type}
+                      <td style={{ fontWeight: 700 }}>
+                        {row.toll}{' '}
+                        <span className="mono" style={{ fontSize: '0.72rem', color: '#386b68' }}>
+                          ({row.period})
                         </span>
                       </td>
-                      <td className="mono" style={{ color: '#065f46', fontWeight: 700 }}>{item.latency_ms} ms</td>
+                      <td style={{ fontSize: '0.75rem' }}>{row.cluster_name}</td>
+                      <td>
+                        <span className={row.is_anomaly ? 'badge-down' : 'badge-up'}>
+                          {row.anomaly_score} / 100
+                        </span>
+                      </td>
+                      <td className="mono">{row.latency_ms} ms</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.82rem', color: '#386b68', padding: '12px 4px' }}>
+              {mt.emptyAudit}
+            </div>
+          )}
         </div>
       </div>
     </motion.div>

@@ -1,4 +1,4 @@
-name: MLOps — Drift Monitoring & Automated Retraining (CT)
+name: MLOps — Unsupervised Drift Monitoring & Automated Retraining (CT)
 
 on:
   schedule:
@@ -14,7 +14,7 @@ on:
         required: false
         default: "0"
       force_retrain:
-        description: "Force model retraining even if PSI < 0.25"
+        description: "Force unsupervised model retraining even if PSI < 0.25"
         required: false
         default: "true"
 
@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   monitor-and-retrain:
-    name: Drift Check (PSI) -> Retrain -> Quality Gate -> Promote
+    name: Unsupervised Drift Check (PSI) -> Retrain (PCA+KMeans & IsoForest) -> Quality Gate -> Promote
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,25 +40,25 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Ensure model artifact is readable
+      - name: Ensure unsupervised artifact bundle is readable
         run: |
-          python -c "import joblib; joblib.load('artifacts/model.joblib')" || python scripts/train_and_evaluate.py
+          python -c "import joblib; b=joblib.load('artifacts/model.joblib'); assert 'cluster_pipeline' in b and 'anomaly_pipeline' in b" || python scripts/train_and_evaluate.py
 
-      - name: 1. Run Data Drift & Performance Monitor (PSI)
+      - name: 1. Run Unsupervised Data Drift & Anomaly Stability Monitor (PSI)
         id: drift
         run: |
           python scripts/check_drift.py --simulate-shift "${{ github.event.inputs.simulate_shift || '0' }}"
 
-      - name: 2. Execute Automated Retraining & Quality Gate
+      - name: 2. Execute Automated Unsupervised Retraining & Quality Gate
         if: steps.drift.outputs.retrain_needed == 'true' || github.event.inputs.force_retrain == 'true' || github.event_name == 'push'
         run: |
           python scripts/train_and_evaluate.py
 
-      - name: 3. Validate Promoted Model with Automated Test Suite
+      - name: 3. Validate Promoted Unsupervised Bundle with Automated Test Suite
         run: |
           pytest -v
 
-      - name: 4. Commit & Push Updated Model Artifacts to Registry (Git)
+      - name: 4. Commit & Push Updated Unsupervised Artifacts + Trigger Deploy
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -66,6 +66,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "Model artifacts unchanged; no commit needed."
           else
-            git commit -m "chore(mlops): automated model retrain & artifact update"
+            git commit -m "chore(mlops): automated unsupervised model retrain & artifact update"
             git push
           fi

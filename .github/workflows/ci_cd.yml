@@ -1,4 +1,4 @@
-name: CI/CD — Test, Build & Deploy
+name: CI/CD — Test, Build & Deploy (Unsupervised MLOps)
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   test-and-validate:
-    name: 1. Automated Tests (Data, Features & API)
+    name: 1. Automated Tests (Data, Unsupervised Features, API & MLOps)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,15 +26,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Verify or rebuild model artifact for active sklearn version
+      - name: Verify or rebuild unsupervised model bundle
         run: |
-          python -c "import joblib; joblib.load('artifacts/model.joblib')" || python scripts/train_and_evaluate.py
+          python -c "import joblib; b=joblib.load('artifacts/model.joblib'); assert 'cluster_pipeline' in b and 'anomaly_pipeline' in b" || python scripts/train_and_evaluate.py
 
-      - name: Run Data, Feature & API Contract Tests
+      - name: Run Data, Unsupervised Feature, API & MLOps Contract Tests
         run: pytest -v
 
   docker-smoke-test:
-    name: 2. Container Packaging & Smoke Test
+    name: 2. Container Packaging & Unsupervised Smoke Test
     needs: test-and-validate
     runs-on: ubuntu-latest
     steps:
@@ -44,7 +44,7 @@ jobs:
       - name: Build lightweight Docker image
         run: docker build -t toll-flow-peru:latest .
 
-      - name: Start container & verify /health and /predict
+      - name: Start container & verify /health, /clusters, and /analyze
         run: |
           docker run -d --name toll-app -p 8000:8000 toll-flow-peru:latest
           for i in $(seq 1 20); do
@@ -52,9 +52,10 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:8000/health | grep '"status":"ok"'
-          curl -sf -X POST http://127.0.0.1:8000/predict \
+          curl -sf http://127.0.0.1:8000/clusters | grep '"pca_explained_variance_pct"'
+          curl -sf -X POST http://127.0.0.1:8000/analyze \
             -H "Content-Type: application/json" \
-            -d '{"toll":"Camaná","year":2026,"month":6}' | grep '"predicted_flow"'
+            -d '{"toll":"Camaná","year":2026,"month":3}' | grep '"anomaly_score"'
           docker stop toll-app
 
   deploy-production:
@@ -63,7 +64,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Render / Railway Production Deploy Hook (if configured)
+      - name: Trigger Render Production Deploy Hook (if configured)
         env:
           DEPLOY_WEBHOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
@@ -71,5 +72,5 @@ jobs:
             curl -fsSL -X POST "$DEPLOY_WEBHOOK_URL"
             echo "Triggered production deployment via webhook."
           else
-            echo "No RENDER_DEPLOY_HOOK_URL secret set; Render/HuggingFace auto-deploy on git push is active."
+            echo "No RENDER_DEPLOY_HOOK_URL secret set; Render auto-deploy on git push is active."
           fi

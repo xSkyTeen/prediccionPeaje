@@ -1,27 +1,20 @@
 """Automated data quality and schema validation tests (tests/test_data.py).
 
 Validates types, value ranges, non-null constraints, uniqueness of (CODIGO_PEAJE, FECHA),
-and active toll plant coverage on the historical dataset used in production.
+light/heavy/extra-heavy split integrity, and 73 active toll coverage on `artifacts/history.csv`.
 """
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from api.unsupervised import HISTORY_COLUMNS
+
 ROOT = Path(__file__).resolve().parent.parent
 HISTORY_CSV = ROOT / "artifacts" / "history.csv"
 RAW_CSV = ROOT / "data" / "raw" / "peajes_2014_2026.csv"
 
-REQUIRED_COLUMNS = {
-    "CODIGO_PEAJE",
-    "ANIO",
-    "MES",
-    "NOMBRE_PEAJE",
-    "DEPARTAMENTO",
-    "ADMINIST",
-    "VEH_TOTAL",
-    "FECHA",
-}
+REQUIRED_COLUMNS = set(HISTORY_COLUMNS)
 
 
 @pytest.fixture(scope="module")
@@ -43,16 +36,21 @@ def test_no_null_values_in_critical_columns(df_history: pd.DataFrame):
 
 
 def test_data_types_and_value_ranges(df_history: pd.DataFrame):
-    """Validate calendar ranges (year, month), non-negative vehicle flows, and valid operators."""
+    """Validate calendar ranges, non-negative light/heavy/total vehicle flows, and operators."""
     assert pd.api.types.is_integer_dtype(df_history["ANIO"])
     assert pd.api.types.is_integer_dtype(df_history["MES"])
     assert pd.api.types.is_numeric_dtype(df_history["VEH_TOTAL"])
+    assert pd.api.types.is_numeric_dtype(df_history["VEH_PESADOS_TOTAL"])
+    assert pd.api.types.is_numeric_dtype(df_history["VEH_EXTRA_PESADOS"])
     assert pd.api.types.is_datetime64_any_dtype(df_history["FECHA"])
 
     assert df_history["ANIO"].between(2014, 2030).all(), "ANIO out of valid range [2014, 2030]"
     assert df_history["MES"].between(1, 12).all(), "MES out of valid range [1, 12]"
-    assert (df_history["VEH_TOTAL"] >= 0).all(), "Negative vehicle flow detected"
-    assert (df_history["VEH_TOTAL"] <= 5_000_000).all(), "Unrealistic monthly flow (>5M) detected"
+    assert (df_history["VEH_TOTAL"] >= 0).all()
+    assert (df_history["VEH_LIGEROS_TOTAL"] >= 0).all()
+    assert (df_history["VEH_PESADOS_TOTAL"] >= 0).all()
+    assert (df_history["VEH_EXTRA_PESADOS"] >= 0).all()
+    assert (df_history["VEH_TOTAL"] <= 5_000_000).all()
 
     valid_operators = {"Concesionado", "No concesionado"}
     assert set(df_history["ADMINIST"].unique()) <= valid_operators

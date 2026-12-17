@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Car, Truck, Cpu, ArrowRight, Gauge, Zap } from 'lucide-react'
+import { Car, Truck, Cpu, ArrowRight, Gauge, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { SPRING_PHYSICS } from './SpringControl'
 
 export function AnimatedNumber({ value, duration = 650, prefix = '', suffix = '', decimals = 0 }) {
@@ -41,50 +41,79 @@ export function AnimatedNumber({ value, duration = 650, prefix = '', suffix = ''
   )
 }
 
-export function HighwayTollVisualizer({ prediction, isPredicting, t }) {
-  const flow = prediction?.predicted_flow || 85000
+export function HighwayTollVisualizer({ analysis, isAnalyzing, lang, t }) {
+  const flow = analysis?.evaluated_flow ?? 85000
+  const heavyPct = analysis?.heavy_share_pct ?? 38
+  const isAnomaly = Boolean(analysis?.is_anomaly)
+  const clusterName = lang === 'es' ? analysis?.cluster?.cluster_name_es : analysis?.cluster?.cluster_name
+  const clusterColor = analysis?.cluster?.color || '#0d847d'
   const imd = Math.round(flow / 30)
-  const hourly = Math.round(imd / 24)
-  const isHighSeason = Number(prediction?.model_input?.TEMPORADA_ALTA) === 1
 
   const vehicles = useMemo(() => {
-    const count = Math.min(14, Math.max(6, Math.round(flow / 18000) + 5))
+    const count = Math.min(14, Math.max(5, Math.round(flow / 18000) + 4))
+    const heavyRatio = heavyPct / 100
     return Array.from({ length: count }, (_, i) => {
-      const isHeavy = i % 3 === 0
+      const isHeavy = (i / count) < heavyRatio
       const lane = i % 2
       const baseSpeed = Math.max(2.1, 5.4 - Math.min(3.0, flow / 95000))
       const duration = baseSpeed + (i % 4) * 0.45
       const delay = (i * (duration / count)) % duration
-      return { id: `${prediction?.period || 'init'}-${i}`, isHeavy, lane, duration, delay }
+      return { id: `${analysis?.period || 'init'}-${Math.round(heavyPct)}-${i}`, isHeavy, lane, duration, delay }
     })
-  }, [flow, prediction?.period])
+  }, [flow, heavyPct, analysis?.period])
 
   return (
-    <div className="highway-stage">
+    <div
+      className="highway-stage"
+      style={
+        isAnomaly
+          ? {
+              background: 'linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)',
+              borderColor: '#fb7185',
+            }
+          : undefined
+      }
+    >
       <div className="highway-Header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Gauge size={18} color="#0d847d" />
+          {isAnomaly ? <AlertTriangle size={18} color="#be123c" /> : <Gauge size={18} color="#0d847d" />}
           <div>
-            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#072a28', display: 'flex', alignItems: 'center', gap: 8 }}>
-              {t.highwayTitle} — {prediction?.toll_name || 'Camaná'}
-              {isHighSeason && (
+            <div
+              style={{
+                fontSize: '0.88rem',
+                fontWeight: 700,
+                color: '#072a28',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>
+                {t.highwayTitle} — {analysis?.toll_name || 'Camaná'}
+              </span>
+              {clusterName && (
                 <span
+                  className="cluster-pill"
                   style={{
-                    fontSize: '0.68rem',
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    background: '#fef3c7',
-                    border: '1px solid #f59e0b',
-                    color: '#92400e',
-                    fontWeight: 700,
+                    background: '#faffff',
+                    color: clusterColor,
+                    borderColor: clusterColor,
                   }}
                 >
-                  {t.highwayHighSeason}
+                  C{analysis?.cluster?.cluster_id} · {clusterName}
+                </span>
+              )}
+              {isAnomaly && (
+                <span className="badge-down" style={{ fontSize: '0.68rem' }}>
+                  ● {t.highwayAnomalyBadge} ({analysis?.anomaly_score}/100)
                 </span>
               )}
             </div>
-            <div style={{ fontSize: '0.76rem', color: '#386b68', fontWeight: 500 }}>
-              {t.highwaySub.replace('{flow}', flow.toLocaleString())}
+            <div style={{ fontSize: '0.76rem', color: isAnomaly ? '#9f1239' : '#386b68', fontWeight: 500 }}>
+              {t.highwaySub
+                .replace('{flow}', flow.toLocaleString())
+                .replace('{heavy}', heavyPct.toFixed(1))}
             </div>
           </div>
         </div>
@@ -92,40 +121,53 @@ export function HighwayTollVisualizer({ prediction, isPredicting, t }) {
         <div style={{ display: 'flex', gap: 16, fontFamily: 'var(--font-mono)', fontSize: '0.77rem' }}>
           <div>
             <span style={{ color: '#386b68', fontWeight: 600 }}>{t.estDailyImd} </span>
-            <strong style={{ color: '#0d847d' }}>
+            <strong style={{ color: isAnomaly ? '#be123c' : '#0d847d' }}>
               <AnimatedNumber value={imd} /> {t.vehDay}
             </strong>
           </div>
           <div>
-            <span style={{ color: '#386b68', fontWeight: 600 }}>{t.hourlyRate} </span>
-            <strong style={{ color: '#084c48' }}>
-              ~<AnimatedNumber value={hourly} /> {t.vehHr}
-            </strong>
+            <span style={{ color: '#386b68', fontWeight: 600 }}>{t.heavyLabel} </span>
+            <strong style={{ color: '#084c48' }}>{heavyPct.toFixed(1)}%</strong>
           </div>
         </div>
       </div>
 
-      <div className="road-lanes">
+      <div
+        className="road-lanes"
+        style={{
+          borderTopColor: isAnomaly ? '#f43f5e' : '#2bb5ad',
+          borderBottomColor: isAnomaly ? '#f43f5e' : '#2bb5ad',
+        }}
+      >
         <div className="lane-divider" />
 
-        {/* Central Toll Booth Electronic Gantry */}
         <motion.div
           className="toll-gate-arch"
+          style={
+            isAnomaly
+              ? { borderColor: '#be123c', boxShadow: '0 0 24px rgba(244, 63, 94, 0.7)' }
+              : undefined
+          }
           animate={
-            isPredicting
-              ? { scale: [1, 1.04, 1], boxShadow: ['0 0 16px #5cd6ce', '0 0 34px #2bb5ad', '0 0 16px #5cd6ce'] }
-              : { scale: 1, boxShadow: '0 0 20px rgba(92, 214, 206, 0.65)' }
+            isAnalyzing
+              ? { scale: [1, 1.05, 1] }
+              : { scale: 1 }
           }
           transition={SPRING_PHYSICS}
         >
-          <div className="gate-sensor" />
+          <div
+            className="gate-sensor"
+            style={{ background: isAnomaly ? '#e11d48' : '#0d847d', boxShadow: isAnomaly ? '0 0 10px #fb7185' : undefined }}
+          />
           <div style={{ fontSize: '0.55rem', fontFamily: 'var(--font-mono)', color: '#072a28', fontWeight: 800 }}>
             {t.tollBoothLabel}
           </div>
-          <div className="gate-sensor" style={{ background: '#14a39b', boxShadow: '0 0 10px #5cd6ce' }} />
+          <div
+            className="gate-sensor"
+            style={{ background: isAnomaly ? '#f43f5e' : '#14a39b', boxShadow: isAnomaly ? '0 0 10px #fb7185' : undefined }}
+          />
         </motion.div>
 
-        {/* Animated Vehicles */}
         {vehicles.map((v) => (
           <motion.div
             key={v.id}
@@ -149,20 +191,24 @@ export function HighwayTollVisualizer({ prediction, isPredicting, t }) {
   )
 }
 
-export function FeaturePipelineAnimator({ prediction, t }) {
-  if (!prediction?.model_input) return null
-  const inp = prediction.model_input
+export function FeaturePipelineAnimator({ analysis, t }) {
+  if (!analysis?.profile_input || !analysis?.anomaly_input) return null
+  const pi = analysis.profile_input
+  const ai = analysis.anomaly_input
 
   const featureCards = [
-    { key: 'LAG_1', label: 'LAG_1 (t - 1m)', val: Math.round(inp.LAG_1).toLocaleString(), desc: t.featDescriptions.LAG_1 },
-    { key: 'LAG_2', label: 'LAG_2 (t - 2m)', val: Math.round(inp.LAG_2).toLocaleString(), desc: t.featDescriptions.LAG_2 },
-    { key: 'LAG_3', label: 'LAG_3 (t - 3m)', val: Math.round(inp.LAG_3).toLocaleString(), desc: t.featDescriptions.LAG_3 },
-    { key: 'LAG_12', label: 'LAG_12 (t - 12m)', val: Math.round(inp.LAG_12).toLocaleString(), desc: t.featDescriptions.LAG_12 },
-    { key: 'MEDIA_3M', label: 'MEDIA_3M', val: Math.round(inp.MEDIA_3M).toLocaleString(), desc: t.featDescriptions.MEDIA_3M },
-    { key: 'MES', label: 'MES / TRIMESTRE', val: `M${inp.MES} · Q${inp.TRIMESTRE}`, desc: t.featDescriptions.MES },
-    { key: 'TEMPORADA_ALTA', label: 'TEMPORADA_ALTA', val: inp.TEMPORADA_ALTA ? t.peakFlag : t.regFlag, desc: t.featDescriptions.TEMPORADA_ALTA },
-    { key: 'CODIGO_PEAJE', label: 'CODIGO_PEAJE', val: inp.CODIGO_PEAJE, desc: `${inp.DEPARTAMENTO} · ${inp.ADMINIST}` },
+    { key: 'LOG_FLOW', branch: 'PCA+KMeans', val: pi.LOG_FLOW.toFixed(2), desc: t.featDescriptions.LOG_FLOW },
+    { key: 'HEAVY_RATIO', branch: 'PCA+KMeans', val: `${(pi.HEAVY_RATIO * 100).toFixed(1)}%`, desc: t.featDescriptions.HEAVY_RATIO },
+    { key: 'EXTRA_HEAVY_RATIO', branch: 'PCA+KMeans', val: `${(pi.EXTRA_HEAVY_RATIO * 100).toFixed(1)}%`, desc: t.featDescriptions.EXTRA_HEAVY_RATIO },
+    { key: 'SEASONALITY_IDX', branch: 'PCA+KMeans', val: `${pi.SEASONALITY_IDX.toFixed(2)}x`, desc: t.featDescriptions.SEASONALITY_IDX },
+    { key: 'VOLATILITY_IQR', branch: 'PCA+KMeans', val: pi.VOLATILITY_IQR.toFixed(3), desc: t.featDescriptions.VOLATILITY_IQR },
+    { key: 'MOM_PCT', branch: 'IsoForest', val: `${(ai.MOM_PCT * 100).toFixed(1)}%`, desc: t.featDescriptions.MOM_PCT },
+    { key: 'YOY_PCT', branch: 'IsoForest', val: `${(ai.YOY_PCT * 100).toFixed(1)}%`, desc: t.featDescriptions.YOY_PCT },
+    { key: 'DEV_FROM_TREND', branch: 'IsoForest', val: `${(ai.DEV_FROM_TREND * 100).toFixed(1)}%`, desc: t.featDescriptions.DEV_FROM_TREND },
+    { key: 'HEAVY_SHIFT', branch: 'IsoForest', val: `${(ai.HEAVY_SHIFT * 100).toFixed(1)} pp`, desc: t.featDescriptions.HEAVY_SHIFT },
   ]
+
+  const verdictTxt = analysis.is_anomaly ? t.kpiStatusAnomaly : t.kpiStatusNormal
 
   return (
     <div className="card" style={{ marginTop: 18 }}>
@@ -174,16 +220,16 @@ export function FeaturePipelineAnimator({ prediction, t }) {
           </div>
           <div className="card-subtitle">
             {t.pipelineSub
-              .replace('{toll}', prediction.toll_name)
-              .replace('{period}', prediction.period)}
+              .replace('{toll}', analysis.toll_name)
+              .replace('{period}', analysis.period)}
           </div>
         </div>
-        <span className="brand-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-          <Zap size={12} /> {prediction.type === 'forecast' ? `h = +${prediction.horizon_months}m` : 'Backtest'}
+        <span className={analysis.is_anomaly ? 'badge-down' : 'badge-up'} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          {analysis.is_anomaly ? <AlertTriangle size={12} /> : <CheckCircle2 size={12} />}
+          {analysis.anomaly_score} / 100
         </span>
       </div>
 
-      {/* Pipeline Steps Header */}
       <div
         style={{
           display: 'flex',
@@ -200,21 +246,30 @@ export function FeaturePipelineAnimator({ prediction, t }) {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span className="chip active">{t.step1User}</span>
+          <span className="chip active">{t.step1Station.replace('{period}', analysis.period)}</span>
           <ArrowRight size={14} color="#386b68" />
-          <span className="chip">{t.step2Lags}</span>
+          <span className="chip">{t.step2Cluster.replace('{cid}', analysis.cluster?.cluster_id)}</span>
           <ArrowRight size={14} color="#386b68" />
-          <span className="chip">{t.step3Prep}</span>
+          <span className="chip">{t.step3Anom}</span>
           <ArrowRight size={14} color="#386b68" />
-          <span className="chip active">
-            {t.step4Model.replace('{flow}', prediction.predicted_flow.toLocaleString())}
+          <span
+            className="chip active"
+            style={
+              analysis.is_anomaly
+                ? { background: '#ffe4e6', borderColor: '#fda4af', color: '#be123c' }
+                : undefined
+            }
+          >
+            {t.step4Verdict
+              .replace('{status}', verdictTxt)
+              .replace('{score}', analysis.anomaly_score)}
           </span>
         </div>
       </div>
 
       <AnimatePresence mode="wait">
         <motion.div
-          key={`${prediction.toll_code}-${prediction.period}`}
+          key={`${analysis.toll_code}-${analysis.period}-${analysis.evaluated_flow}`}
           className="pipeline-flow"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
@@ -225,11 +280,19 @@ export function FeaturePipelineAnimator({ prediction, t }) {
             <motion.div
               key={fc.key}
               className="feature-chip-card"
+              style={
+                fc.key === analysis.primary_driver && analysis.is_anomaly
+                  ? { borderColor: '#fb7185', background: '#fff1f2' }
+                  : undefined
+              }
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ ...SPRING_PHYSICS, delay: idx * 0.025 }}
+              transition={{ ...SPRING_PHYSICS, delay: idx * 0.02 }}
             >
-              <div className="feature-chip-name">{fc.label}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="feature-chip-name">{fc.key}</div>
+                <span style={{ fontSize: '0.62rem', fontWeight: 700, color: '#386b68' }}>{fc.branch}</span>
+              </div>
               <div className="feature-chip-val">{fc.val}</div>
               <div className="feature-chip-desc">{fc.desc}</div>
             </motion.div>

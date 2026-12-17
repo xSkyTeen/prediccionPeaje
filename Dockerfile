@@ -30,10 +30,10 @@ COPY api/ ./api/
 COPY artifacts/ ./artifacts/
 COPY --from=frontend-builder /build/dist ./frontend/dist
 
-# Ensure model compatibility across scikit-learn minor releases if needed during build
+# Ensure unsupervised bundle compatibility across scikit-learn minor releases if needed during build
 COPY data/ ./data/
 COPY scripts/ ./scripts/
-RUN python -c "import joblib; joblib.load('artifacts/model.joblib')" || python scripts/train_and_evaluate.py
+RUN python -c "import joblib; b=joblib.load('artifacts/model.joblib'); assert 'cluster_pipeline' in b and 'anomaly_pipeline' in b" || python scripts/train_and_evaluate.py
 
 EXPOSE 8000
 

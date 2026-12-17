@@ -599,6 +599,28 @@ select:focus-visible {
   font-size: 0.72rem;
 }
 
+.badge-warn {
+  color: var(--amber);
+  background: var(--amber-bg);
+  border: 1px solid #fcd34d;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+.cluster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  border: 1px solid rgba(7, 42, 40, 0.14);
+}
+
 /* Highway Animation Stage in Pastel Turquoise Theme */
 .highway-stage {
   position: relative;

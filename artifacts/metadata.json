@@ -1,33 +1,189 @@
 {
-  "model": "GradientBoosting",
-  "trained_at": "2026-10-21T11:36:23.995637+00:00",
+  "model": "UnsupervisedBundle",
+  "algorithm": "KMeans (k=4) + IsolationForest (n=200, c=0.04)",
+  "trained_at": "2026-12-17T18:54:33.877342+00:00",
   "features": [
-    "CODIGO_PEAJE",
-    "DEPARTAMENTO",
-    "ADMINIST",
-    "MES",
-    "TRIMESTRE",
-    "TEMPORADA_ALTA",
-    "LAG_1",
-    "LAG_2",
-    "LAG_3",
-    "LAG_12",
-    "MEDIA_3M"
+    "LOG_FLOW",
+    "HEAVY_RATIO",
+    "EXTRA_HEAVY_RATIO",
+    "SEASONALITY_IDX",
+    "VOLATILITY_IQR",
+    "MOM_PCT",
+    "YOY_PCT",
+    "DEV_FROM_TREND",
+    "HEAVY_SHIFT"
+  ],
+  "profile_features": [
+    "LOG_FLOW",
+    "HEAVY_RATIO",
+    "EXTRA_HEAVY_RATIO",
+    "SEASONALITY_IDX",
+    "VOLATILITY_IQR"
+  ],
+  "anomaly_features": [
+    "MOM_PCT",
+    "YOY_PCT",
+    "DEV_FROM_TREND",
+    "HEAVY_SHIFT"
   ],
   "target": "VEH_TOTAL",
   "best_params": {
-    "m__min_samples_leaf": "10",
-    "m__max_iter": "200",
-    "m__max_depth": "4",
-    "m__learning_rate": "0.03"
+    "pca_n_components": 2,
+    "pca_explained_variance_pct": 65.18,
+    "cluster_k": 4,
+    "cluster_n_init": 30,
+    "iforest_n_estimators": 200,
+    "iforest_contamination": 0.04,
+    "eval_window_months": 12
   },
-  "test_metrics": {
-    "MAE": 6993.308371599091,
-    "RMSE": 16718.46255437938,
-    "MAPE_%": 8.016839199755072,
-    "R2": 0.9859472512413116,
-    "CV_RMSE": 17614.6954600194
+  "clustering": {
+    "algorithm": "PCA (2D) + KMeans (k=4)",
+    "metrics": {
+      "silhouette_score": 0.3836,
+      "davies_bouldin_index": 0.7906,
+      "calinski_harabasz_index": 63.21,
+      "pca_variance_pct": 65.18,
+      "n_clusters": 4
+    },
+    "benchmarks": [
+      {
+        "model": "KMeans (k=3)",
+        "selected": false,
+        "predictable": true,
+        "k": 3,
+        "min_cluster_size": 6,
+        "silhouette_score": 0.4283,
+        "davies_bouldin_index": 0.7363,
+        "calinski_harabasz_index": 60.77
+      },
+      {
+        "model": "KMeans (k=4)",
+        "selected": true,
+        "predictable": true,
+        "k": 4,
+        "min_cluster_size": 6,
+        "silhouette_score": 0.3836,
+        "davies_bouldin_index": 0.7906,
+        "calinski_harabasz_index": 63.21
+      },
+      {
+        "model": "KMeans (k=5)",
+        "selected": false,
+        "predictable": true,
+        "k": 5,
+        "min_cluster_size": 6,
+        "silhouette_score": 0.3518,
+        "davies_bouldin_index": 0.8607,
+        "calinski_harabasz_index": 61.8
+      },
+      {
+        "model": "KMeans (k=6)",
+        "selected": false,
+        "predictable": true,
+        "k": 6,
+        "min_cluster_size": 1,
+        "silhouette_score": 0.3629,
+        "davies_bouldin_index": 0.731,
+        "calinski_harabasz_index": 64.62
+      },
+      {
+        "model": "Agglomerative Ward (k=4)",
+        "selected": false,
+        "predictable": false,
+        "k": 4,
+        "min_cluster_size": 5,
+        "silhouette_score": 0.425,
+        "davies_bouldin_index": 0.7175,
+        "calinski_harabasz_index": 61.85
+      },
+      {
+        "model": "GaussianMixture (k=4)",
+        "selected": false,
+        "predictable": true,
+        "k": 4,
+        "min_cluster_size": 7,
+        "silhouette_score": 0.2971,
+        "davies_bouldin_index": 0.7899,
+        "calinski_harabasz_index": 41.71
+      },
+      {
+        "model": "DBSCAN (eps=0.65)",
+        "selected": false,
+        "predictable": false,
+        "k": 2,
+        "min_cluster_size": 4,
+        "silhouette_score": 0.2767,
+        "davies_bouldin_index": 0.7764,
+        "calinski_harabasz_index": 8.86
+      }
+    ]
   },
-  "baseline_rmse": 21190.1338113716,
+  "anomaly": {
+    "algorithm": "IsolationForest (n=200, c=0.04)",
+    "metrics": {
+      "anomaly_rate_pct": 4.01,
+      "recent_12m_anomaly_rate_pct": 1.53,
+      "separation_ratio": 2.93,
+      "covid_apr2020_recall_pct": 83.3,
+      "anomalies_count": 389
+    },
+    "benchmarks": [
+      {
+        "model": "IsolationForest (n=200, c=0.04)",
+        "selected": true,
+        "anomaly_rate_pct": 4.01,
+        "recent_12m_anomaly_rate_pct": 1.53,
+        "separation_ratio": 2.93,
+        "mean_anomaly_score": 79.9,
+        "mean_normal_score": 27.3,
+        "covid_apr2020_recall_pct": 83.3,
+        "anomalies_count": 389
+      },
+      {
+        "model": "IsolationForest (n=150, c=0.03)",
+        "selected": false,
+        "anomaly_rate_pct": 3.01,
+        "recent_12m_anomaly_rate_pct": 1.29,
+        "separation_ratio": 2.94,
+        "mean_anomaly_score": 80.1,
+        "mean_normal_score": 27.3,
+        "covid_apr2020_recall_pct": 66.7,
+        "anomalies_count": 292
+      },
+      {
+        "model": "IsolationForest (n=250, c=0.05)",
+        "selected": false,
+        "anomaly_rate_pct": 5.01,
+        "recent_12m_anomaly_rate_pct": 1.88,
+        "separation_ratio": 2.93,
+        "mean_anomaly_score": 80.1,
+        "mean_normal_score": 27.4,
+        "covid_apr2020_recall_pct": 88.9,
+        "anomalies_count": 486
+      },
+      {
+        "model": "LocalOutlierFactor (k=25, c=0.04)",
+        "selected": false,
+        "anomaly_rate_pct": 3.36,
+        "recent_12m_anomaly_rate_pct": 2.35,
+        "separation_ratio": 2.97,
+        "mean_anomaly_score": 79.4,
+        "mean_normal_score": 26.7,
+        "covid_apr2020_recall_pct": 3.7,
+        "anomalies_count": 326
+      },
+      {
+        "model": "EllipticEnvelope (c=0.04)",
+        "selected": false,
+        "anomaly_rate_pct": 4.01,
+        "recent_12m_anomaly_rate_pct": 1.29,
+        "separation_ratio": 3.06,
+        "mean_anomaly_score": 78.7,
+        "mean_normal_score": 25.7,
+        "covid_apr2020_recall_pct": 3.7,
+        "anomalies_count": 389
+      }
+    ]
+  },
   "last_period": "2026-03-01"
 }

@@ -34,3 +34,11 @@ frontend/dist/
 # Herramientas de agente local
 .agents/
 skills-lock.json
+
+# LaTeX build temporaries
+*.aux
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
